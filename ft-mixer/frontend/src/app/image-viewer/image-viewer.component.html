@@ -1,0 +1,157 @@
+<!-- image-viewer.component.html -->
+<div class="viewer-wrapper"
+     (mousedown)="onMouseDown($event)"
+     (mousemove)="onMouseMove($event)"
+     (mouseup)="onMouseUp()"
+     (mouseleave)="onMouseUp()">
+
+  <input #fileInput type="file" accept=".png,.jpg,.jpeg,.bmp"
+         style="display:none" (change)="onFileSelected($event)" />
+
+  <div class="loading-overlay" *ngIf="isLoading">
+    <div class="spinner"></div>
+  </div>
+
+  <div class="viewer-header">
+    <span class="viewer-label">{{ label }}</span>
+    <div class="viewer-header-actions" *ngIf="hasImage">
+      <button class="region-select-btn"
+              [class.active]="isRegionSelectMode"
+              (click)="toggleRegionSelectMode()">
+        {{ isRegionSelectMode ? 'Selecting…' : 'Select Region' }}
+      </button>
+      <span class="drag-hint">⟺ drag left panel for B/C</span>
+    </div>
+  </div>
+
+  <div class="canvas-row">
+
+    <!-- ── Original image canvas ──────────────────────────────────────────── -->
+    <div class="canvas-container">
+      <div class="canvas-label"><span class="label-dot"></span> Original</div>
+
+      <!-- Clickable zone wraps canvas + dashed overlay + hint -->
+      <div class="canvas-zone"
+           [class.zone-has-image]="hasImage">
+        <!-- dashed border is a sibling overlay, not a wrapper -->
+        <div class="zone-dashed-ring" [class.zone-dashed-green]="hasImage"></div>
+        <canvas #originalCanvas class="image-canvas"
+                [class.img-border-green]="hasImage"
+                (click)="onZoneClick('original', $event)"></canvas>
+        <div class="zone-hover-hint" *ngIf="hasImage">
+          <span>🔍 Click to preview · double-click to replace</span>
+        </div>
+      </div>
+
+      <div class="empty-hint" *ngIf="!hasImage" (dblclick)="fileInputRef.nativeElement.click()">
+        <div class="hint-icon">⊞</div>
+        <div class="hint-text">Double-click to load</div>
+        <div class="hint-sub">PNG · JPG · BMP</div>
+      </div>
+    </div>
+
+    <!-- ── FT component canvas ────────────────────────────────────────────── -->
+    <div class="canvas-container"
+         [class.region-armed]="isRegionSelectMode"
+         tabindex="0"
+         (mousedown)="onRegionMouseDown($event)"
+         (mousemove)="onRegionMouseMove($event)"
+         (mouseup)="onRegionMouseUp($event)"
+         (mouseleave)="onRegionMouseUp()"
+         (wheel)="onRegionWheel($event)"
+         (keydown)="onRegionKeyDown($event)">
+      <div class="canvas-label">
+        <span class="label-dot ft-dot"></span>
+        <select [(ngModel)]="ftComponent" (ngModelChange)="onFtComponentChange()" class="ft-select-inline">
+          <option value="magnitude">Magnitude</option>
+          <option value="phase">Phase</option>
+          <option value="real">Real</option>
+          <option value="imaginary">Imaginary</option>
+        </select>
+      </div>
+
+      <!-- Clickable zone wraps canvas + dashed overlay + hint + region overlay -->
+      <div class="canvas-zone"
+           [class.zone-has-image]="hasImage && !disableFtPreview">
+        <div class="zone-dashed-ring" [class.zone-dashed-blue]="hasImage"></div>
+        <canvas #ftCanvas class="image-canvas"
+                [class.img-border-blue]="hasImage"
+                (click)="onZoneClick('ft', $event)"></canvas>
+        <div class="zone-hover-hint" *ngIf="hasImage && !disableFtPreview">
+          <span>🔍 Click to preview · double-click to replace</span>
+        </div>
+
+        <!-- Region overlay is inside canvas-zone so its inset:0 aligns with the zone bounds -->
+        <div *ngIf="hasImage"
+             class="region-select-overlay"
+             [class.dragging]="isRegionDragging"
+             [class.armed]="isRegionSelectMode">
+          <div class="region-box"
+               [ngStyle]="regionBoxStyle"
+               [class.outer]="regionType === 'outer'"
+               (mousemove)="onRegionBoxMouseMove($event)"
+               (mouseleave)="onRegionBoxMouseLeave($event)"
+               (mousedown)="onRegionMouseDown($event)">
+            <span class="region-badge">{{ regionWPct }}% × {{ regionHPct }}%</span>
+            <span class="region-resize-handle region-handle-top"    title="Drag to resize height" (mousedown)="onRegionMouseDown($event, 'top');    $event.stopPropagation()"></span>
+            <span class="region-resize-handle region-handle-bottom" title="Drag to resize height" (mousedown)="onRegionMouseDown($event, 'bottom'); $event.stopPropagation()"></span>
+            <span class="region-resize-handle region-handle-left"   title="Drag to resize width"  (mousedown)="onRegionMouseDown($event, 'left');   $event.stopPropagation()"></span>
+            <span class="region-resize-handle region-handle-right"  title="Drag to resize width"  (mousedown)="onRegionMouseDown($event, 'right');  $event.stopPropagation()"></span>
+            <span class="region-resize-handle region-handle-corner" title="Drag to resize"        (mousedown)="onRegionMouseDown($event, 'corner'); $event.stopPropagation()"></span>
+          </div>
+          <div class="region-select-hint" *ngIf="isRegionSelectMode && !isRegionDragging">
+            Drag box to move · edge handles to resize · wheel to scale
+          </div>
+        </div>
+      </div>
+
+      <div class="empty-hint" *ngIf="!hasImage">
+        <div class="hint-icon">〜</div>
+        <div class="hint-text">FT appears here</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Controls bar: two labeled sections side by side -->
+  <div class="controls-bar" *ngIf="hasImage">
+
+    <!-- ── Image B/C ── -->
+    <div class="bc-section">
+      <span class="bc-section-label">Img</span>
+      <div class="bc-rows">
+        <div class="bc-row">
+          <span class="bc-label">☀</span>
+          <input type="range" class="bc-slider" [(ngModel)]="brightness"
+                 (ngModelChange)="onBrightnessChange()" min="-99" max="99" step="1" />
+          <span class="bc-val">{{ brightness > 0 ? '+' : '' }}{{ brightness }}</span>
+        </div>
+        <div class="bc-row">
+          <span class="bc-label">◑</span>
+          <input type="range" class="bc-slider" [(ngModel)]="contrast"
+                 (ngModelChange)="onContrastChange()" min="0" max="400" step="5" />
+          <span class="bc-val">{{ (contrast/100).toFixed(1) }}×</span>
+        </div>
+      </div>
+      <button class="reset-btn" (click)="onResetBC()" title="Reset image B/C">↺</button>
+    </div>
+
+    <div class="bc-divider"></div>
+  </div>
+</div>
+
+<!-- ── Image Preview Modal ─────────────────────────────────────────────────── -->
+<div class="preview-backdrop" *ngIf="previewOpen" (click)="closePreview()">
+  <div class="preview-modal" (click)="$event.stopPropagation()">
+    <div class="preview-toolbar">
+      <span class="preview-title">{{ label }} — {{ previewMode === 'original' ? 'Original' : (ftComponent | titlecase) }}</span>
+      <div class="preview-actions">
+        <button class="preview-btn" (click)="downloadPreview()">⬇ Download</button>
+        <button class="preview-close" (click)="closePreview()">✕</button>
+      </div>
+    </div>
+    <div class="preview-body">
+      <img [src]="previewSrc" class="preview-img" />
+    </div>
+  </div>
+</div>

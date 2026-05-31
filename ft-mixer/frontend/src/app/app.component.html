@@ -1,0 +1,339 @@
+<!-- app.component.html — FT Mixer Part A -->
+<div class="app-shell">
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header class="app-header">
+    <div class="logo">
+      <span class="logo-glyph">⊛</span>
+      <div class="logo-text">
+        <span class="logo-main">FT<span class="logo-accent">Mixer</span></span>
+        <span class="logo-sub">Fourier Transform Magnitude / Phase Mixer</span>
+      </div>
+    </div>
+    <div class="header-status">
+      <span class="status-pill" [class.active]="loadedCount > 0">
+        {{ loadedCount }}/4 images loaded
+      </span>
+      <button class="theme-toggle-btn" (click)="toggleTheme()" [title]="isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'">
+        <span>{{ isDarkMode ? '☀' : '🌙' }}</span>
+        <span>{{ isDarkMode ? 'Light' : 'Dark' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Navigation Tabs ────────────────────────────────────────────────── -->
+  <nav class="app-tabs">
+    <button class="tab-btn" [class.active]="activeTab === 'mixer'" (click)="switchTab('mixer')">FT Mixer</button>
+    <button class="tab-btn" [class.active]="activeTab === 'emphasizer'" (click)="switchTab('emphasizer')">FT Properties Emphasizer</button>
+  </nav>
+
+  <!-- ==================== TAB: MIXER ==================== -->
+  <div [hidden]="activeTab !== 'mixer'">
+
+  <!-- ── Global settings strip ──────────────────────────────────────────── -->
+  <section class="settings-strip">
+
+    <div class="settings-group">
+      <span class="settings-label">Size Policy</span>
+      <select [(ngModel)]="sizePolicy" (ngModelChange)="onResizePolicyChange()" class="ctrl-select">
+        <option value="smallest">Smallest</option>
+        <option value="largest">Largest</option>
+        <option value="fixed">Fixed</option>
+      </select>
+
+      <label class="ar-checkbox"
+             [title]="keepAspectRatio ? 'Aspect ratio kept — letterboxed with black padding' : 'Aspect ratio ignored — image stretched to fit'">
+        <input type="checkbox" [(ngModel)]="keepAspectRatio" (ngModelChange)="onResizePolicyChange()" />
+        <span class="ar-track">
+          <svg class="ar-state ar-state-off" viewBox="0 0 28 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="12" height="16" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <rect x="15" y="1" width="12" height="16" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <rect x="2.5" y="2.5" width="9" height="13" rx=".8" fill="currentColor" opacity=".18"/>
+            <rect x="16.5" y="2.5" width="9" height="13" rx=".8" fill="currentColor" opacity=".18"/>
+          </svg>
+          <svg class="ar-state ar-state-on" viewBox="0 0 28 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="12" height="16" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <rect x="15" y="1" width="12" height="16" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <rect x="2.5" y="2.5" width="9" height="2" rx=".4" fill="currentColor" opacity=".55"/>
+            <rect x="2.5" y="13.5" width="9" height="2" rx=".4" fill="currentColor" opacity=".55"/>
+            <rect x="2.5" y="4.5" width="9" height="9" rx=".4" fill="currentColor" opacity=".18"/>
+            <rect x="16.5" y="2.5" width="9" height="2" rx=".4" fill="currentColor" opacity=".55"/>
+            <rect x="16.5" y="13.5" width="9" height="2" rx=".4" fill="currentColor" opacity=".55"/>
+            <rect x="16.5" y="4.5" width="9" height="9" rx=".4" fill="currentColor" opacity=".18"/>
+          </svg>
+        </span>
+        <span class="ar-text">Keep ratio</span>
+      </label>
+
+      <ng-container *ngIf="sizePolicy === 'fixed'">
+        <input type="number" [(ngModel)]="fixedWidth"  (change)="onResizePolicyChange()" class="ctrl-num" placeholder="W" />
+        <span class="sep">×</span>
+        <input type="number" [(ngModel)]="fixedHeight" (change)="onResizePolicyChange()" class="ctrl-num" placeholder="H" />
+      </ng-container>
+    </div>
+
+    <div class="settings-group">
+      <span class="settings-label">Mix Mode</span>
+      <select [(ngModel)]="mixMode" (ngModelChange)="requestMix()" class="ctrl-select">
+        <option value="magnitude_phase">Magnitude + Phase</option>
+        <option value="real_imaginary">Real + Imaginary</option>
+      </select>
+    </div>
+
+    <div class="settings-group">
+      <span class="settings-label">Debug</span>
+      <label class="checkbox-label compact"
+             title="Adds a 10-second artificial delay to the mix request — useful for testing thread/cancellation behaviour">
+        <input type="checkbox" [(ngModel)]="simulateBottleneck" />
+        <span>Simulate bottleneck</span>
+      </label>
+    </div>
+
+  </section>
+
+  <div class="mixer-body">
+  <!-- ── Main grid: 4 input viewers ─────────────────────────────────────── -->
+  <section class="viewers-grid">
+    <ng-container *ngFor="let vs of viewerStates; trackBy: trackByIndex; let i = index">
+      <div class="viewer-cell">
+        <app-image-viewer
+          [label]="'Image ' + (i + 1)"
+          [index]="i"
+          [regionType]="vs.regionType"
+          [showRegionOverlay]="true"
+          [disableFtPreview]="true"
+          (imageLoaded)="onImageLoaded($event)"
+          (ftDataChanged)="onFtDataChanged($event)"
+          (regionStateChanged)="onRegionStateChanged($event)">
+        </app-image-viewer>
+
+        <!-- Per-viewer mixer controls (only if image loaded) -->
+        <div class="viewer-mixer-controls" *ngIf="vs.hasImage">
+
+          <div class="mix-ctrl-row">
+            <span class="mix-ctrl-label comp-a">
+              {{ mixMode === 'magnitude_phase' ? 'Mag' : 'Real' }}
+            </span>
+            <input type="range" class="mix-slider comp-a-slider"
+                   [(ngModel)]="vs.weightA" (ngModelChange)="requestMix()" min="0" max="100" step="1" />
+            <span class="mix-ctrl-val">{{ vs.weightA }}</span>
+          </div>
+
+          <div class="mix-ctrl-row">
+            <span class="mix-ctrl-label comp-b">
+              {{ mixMode === 'magnitude_phase' ? 'Phase' : 'Imag' }}
+            </span>
+            <input type="range" class="mix-slider comp-b-slider"
+                   [(ngModel)]="vs.weightB" (ngModelChange)="requestMix()" min="0" max="100" step="1" />
+            <span class="mix-ctrl-val">{{ vs.weightB }}</span>
+          </div>
+
+          <div class="mix-ctrl-row">
+            <span class="mix-ctrl-label">Use in</span>
+            <label class="checkbox-label sm compact">
+              <input type="checkbox" [(ngModel)]="vs.includeOut1" (ngModelChange)="requestMix()" />
+              Out 1
+            </label>
+            <label class="checkbox-label sm compact">
+              <input type="checkbox" [(ngModel)]="vs.includeOut2" (ngModelChange)="requestMix()" />
+              Out 2
+            </label>
+          </div>
+
+          <div class="mix-ctrl-row">
+            <span class="mix-ctrl-label">Region</span>
+            <label class="radio-label sm">
+              <input type="radio" [name]="'region_' + i" value="inner" [(ngModel)]="vs.regionType" (change)="onRegionChange()" /> Inner
+            </label>
+            <label class="radio-label sm">
+              <input type="radio" [name]="'region_' + i" value="outer" [(ngModel)]="vs.regionType" (change)="onRegionChange()" /> Outer
+            </label>
+          </div>
+
+        </div>
+      </div>
+    </ng-container>
+  </section>
+
+  <!-- ── Mix action bar ─────────────────────────────────────────────────── -->
+  <section class="mix-action-bar">
+
+    <div class="region-ctrl">
+      <span class="settings-label">Regions</span>
+      <label class="checkbox-label compact">
+        <input type="checkbox" [(ngModel)]="syncRegion" (ngModelChange)="onSyncRegionChange()" />
+        Sync all
+      </label>
+      <span class="region-tip">
+        {{ syncRegion ? 'One unified region across all images' : 'Each image has its own independent region' }}
+        — "Select Region" then drag to move, corner to resize
+      </span>
+    </div>
+
+    <div class="progress-wrap" *ngIf="isMixing">
+      <div class="progress-track">
+        <div class="progress-fill" [style.width.%]="mixProgress"></div>
+      </div>
+      <span class="progress-label">{{ mixProgress | number:'1.0-0' }}%</span>
+      <button class="cancel-btn" (click)="cancelMix()" title="Cancel mix">✕ Cancel</button>
+    </div>
+
+    <span class="mix-error" *ngIf="mixError">⚠ {{ mixError }}</span>
+
+  </section>
+
+  <!-- ── Output viewports ───────────────────────────────────────────────── -->
+  <section class="outputs-row">
+
+    <!-- ── Output 1 ── -->
+    <div class="output-card">
+      <div class="output-header">
+        <span class="output-label">Output 1</span>
+        <button class="out-dl-btn" *ngIf="outputImage1" (click)="downloadOutput(outputImage1, 'output1.png')">⬇ Download</button>
+      </div>
+
+      <!-- Two-panel row: original result + FT viewer -->
+      <div class="output-viewer-row">
+
+        <!-- Original result panel -->
+        <div class="output-panel">
+          <div class="output-panel-label">
+            <span class="label-dot out-dot-green"></span> Result
+          </div>
+          <div class="output-canvas-wrap out-dashed" [class.out-has-image]="!!outputImage1"
+               (click)="outputImage1 && openOutputPreview(outputImage1, 'Output 1')">
+            <div class="out-loading-spinner" *ngIf="isMixing">
+              <div class="out-spinner"></div>
+            </div>
+            <img *ngIf="outputImage1 && !isMixing" [src]="outputImage1" class="output-img out-img-framed" />
+            <div class="out-click-hint" *ngIf="outputImage1 && !isMixing"><span>🔍 Click to preview</span></div>
+            <div class="output-empty" *ngIf="!outputImage1 && !isMixing">
+              <span class="output-empty-icon">⊘</span>
+              <span>Mix result appears here</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- FT panel -->
+        <div class="output-panel">
+          <div class="output-panel-label">
+            <span class="label-dot out-dot-blue"></span>
+            <select [(ngModel)]="outputFtComponent1" class="out-ft-select">
+              <option value="magnitude">Magnitude</option>
+              <option value="phase">Phase</option>
+              <option value="real">Real</option>
+              <option value="imaginary">Imaginary</option>
+            </select>
+          </div>
+          <div class="output-canvas-wrap out-dashed"
+               [class.out-has-image]="!!outputFt1"
+              (click)="outputFt1 && openOutputPreview(getOutputFtSrc(outputFt1, outputFtComponent1), 'Output 1 — ' + getTitleCase(outputFtComponent1))">            <div class="out-loading-spinner" *ngIf="isLoadingOutputFt1">
+              <div class="out-spinner"></div>
+            </div>
+            <img *ngIf="outputFt1 && !isLoadingOutputFt1"
+                 [src]="getOutputFtSrc(outputFt1, outputFtComponent1)"
+                 class="output-img out-img-framed out-img-blue" />
+            <div class="out-click-hint" *ngIf="outputFt1 && !isLoadingOutputFt1"><span>🔍 Click to preview</span></div>
+            <div class="output-empty" *ngIf="!outputFt1 && !isLoadingOutputFt1">
+              <span class="output-empty-icon">〜</span>
+              <span>FT appears here</span>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /.output-viewer-row -->
+    </div><!-- /.output-card -->
+
+    <!-- ── Output 2 ── -->
+    <div class="output-card">
+      <div class="output-header">
+        <span class="output-label">Output 2</span>
+        <button class="out-dl-btn" *ngIf="outputImage2" (click)="downloadOutput(outputImage2, 'output2.png')">⬇ Download</button>
+      </div>
+
+      <!-- Two-panel row: original result + FT viewer -->
+      <div class="output-viewer-row">
+
+        <!-- Original result panel -->
+        <div class="output-panel">
+          <div class="output-panel-label">
+            <span class="label-dot out-dot-green"></span> Result
+          </div>
+          <div class="output-canvas-wrap out-dashed" [class.out-has-image]="!!outputImage2"
+               (click)="outputImage2 && openOutputPreview(outputImage2, 'Output 2')">
+            <div class="out-loading-spinner" *ngIf="isMixing">
+              <div class="out-spinner"></div>
+            </div>
+            <img *ngIf="outputImage2 && !isMixing" [src]="outputImage2" class="output-img out-img-framed" />
+            <div class="out-click-hint" *ngIf="outputImage2 && !isMixing"><span>🔍 Click to preview</span></div>
+            <div class="output-empty" *ngIf="!outputImage2 && !isMixing">
+              <span class="output-empty-icon">⊘</span>
+              <span>Mix result appears here</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- FT panel -->
+        <div class="output-panel">
+          <div class="output-panel-label">
+            <span class="label-dot out-dot-blue"></span>
+            <select [(ngModel)]="outputFtComponent2" class="out-ft-select">
+              <option value="magnitude">Magnitude</option>
+              <option value="phase">Phase</option>
+              <option value="real">Real</option>
+              <option value="imaginary">Imaginary</option>
+            </select>
+          </div>
+          <div class="output-canvas-wrap out-dashed"
+               [class.out-has-image]="!!outputFt2"
+              (click)="outputFt2 && openOutputPreview(getOutputFtSrc(outputFt2, outputFtComponent2), 'Output 2 — ' + getTitleCase(outputFtComponent2))">            <div class="out-loading-spinner" *ngIf="isLoadingOutputFt2">
+              <div class="out-spinner"></div>
+            </div>
+            <img *ngIf="outputFt2 && !isLoadingOutputFt2"
+                 [src]="getOutputFtSrc(outputFt2, outputFtComponent2)"
+                 class="output-img out-img-framed out-img-blue" />
+            <div class="out-click-hint" *ngIf="outputFt2 && !isLoadingOutputFt2"><span>🔍 Click to preview</span></div>
+            <div class="output-empty" *ngIf="!outputFt2 && !isLoadingOutputFt2">
+              <span class="output-empty-icon">〜</span>
+              <span>FT appears here</span>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /.output-viewer-row -->
+    </div><!-- /.output-card -->
+
+  </section>
+
+  <!-- ── Mixer Output Preview Modal ──────────────────────────────────────── -->
+  <div class="out-preview-backdrop" *ngIf="outputPreviewOpen" (click)="closeOutputPreview()">
+    <div class="out-preview-modal" (click)="$event.stopPropagation()">
+      <div class="out-preview-toolbar">
+        <span class="out-preview-title">{{ outputPreviewLabel }}</span>
+        <div class="out-preview-actions">
+          <button class="out-preview-dl-btn" (click)="downloadOutput(outputPreviewSrc, outputPreviewLabel.replace(' ','') + '.png')">⬇ Download</button>
+          <button class="out-preview-close" (click)="closeOutputPreview()">✕</button>
+        </div>
+      </div>
+      <div class="out-preview-body">
+        <img [src]="outputPreviewSrc" class="out-preview-img" />
+      </div>
+    </div>
+  </div>
+  </div><!-- /.mixer-body -->
+  </div><!-- /.mixer tab -->
+
+  <!-- ==================== TAB: EMPHASIZER ==================== -->
+  <div [hidden]="activeTab !== 'emphasizer'">
+    <div class="emphasizer-scroll-host">
+      <app-ft-emphasizer></app-ft-emphasizer>
+    </div>
+  </div><!-- /.emphasizer tab -->
+
+  <footer class="app-footer">
+    Double-click any viewport to load an image &nbsp;·&nbsp;
+    Drag on image to adjust brightness/contrast &nbsp;·&nbsp;
+    Cyan overlay shows selected frequency region
+  </footer>
+
+</div>

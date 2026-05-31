@@ -1,0 +1,32 @@
+<!-- resize-panel.component.html -->
+<div class="resize-panel">
+
+  <span class="panel-title">Resize Policy</span>
+
+  <!-- Policy selector -->
+  <select [(ngModel)]="policy" (ngModelChange)="onInstantChange()" class="rp-select">
+    <option value="smallest">Smallest</option>
+    <option value="largest">Largest</option>
+    <option value="fixed">Fixed Size</option>
+  </select>
+
+  <!-- Fixed size inputs — shown only when policy === 'fixed' -->
+  <div class="fixed-inputs" *ngIf="isFixed">
+    <input type="number" [(ngModel)]="fixedWidth"
+           (ngModelChange)="onFixedSizeChange()"
+           min="1" class="dim-input" placeholder="W" />
+    <span class="dim-sep">×</span>
+    <input type="number" [(ngModel)]="fixedHeight"
+           (ngModelChange)="onFixedSizeChange()"
+           min="1" class="dim-input" placeholder="H" />
+    <span class="dim-unit">px</span>
+  </div>
+
+  <!-- Keep aspect ratio -->
+  <label class="ar-label">
+    <input type="checkbox" [(ngModel)]="keepAspectRatio"
+           (ngModelChange)="onInstantChange()" class="ar-check" />
+    Keep Aspect Ratio
+  </label>
+
+</div>

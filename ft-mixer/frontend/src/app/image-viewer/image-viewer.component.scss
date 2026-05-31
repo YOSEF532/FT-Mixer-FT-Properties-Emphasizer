@@ -1,0 +1,418 @@
+// image-viewer.component.scss — all colors via CSS variables for theme support
+
+.viewer-wrapper {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: clip;
+  cursor: default;
+  user-select: none;
+  transition: border-color 0.2s, background 0.25s;
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;   // natural minimum; grows with content; parent scroll handles overflow
+  &:hover { border-color: var(--text-3); }
+}
+
+.viewer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 8px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  transition: background 0.25s, border-color 0.25s;
+}
+
+.viewer-label { font-size: 10px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; }
+.drag-hint { font-size: 9px; color: var(--text-3); }
+
+.viewer-header-actions { display: flex; align-items: center; gap: 6px; }
+
+.region-select-btn {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  color: var(--text-1);
+  border-radius: 999px; padding: 1px 7px;
+  font-size: 9px; line-height: 1.5;
+  font-family: inherit; cursor: pointer;
+  transition: all 0.15s ease; white-space: nowrap;
+  &:hover { border-color: var(--accent); color: var(--text-0); }
+  &.active { border-color: var(--accent); color: var(--accent); background: rgba(88,166,255,0.12); }
+}
+
+[data-theme="light"] .region-select-btn.active { background: rgba(9,105,218,0.08); }
+
+.loading-overlay {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.55);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 10; border-radius: 8px;
+}
+
+[data-theme="light"] .loading-overlay { background: rgba(240,243,247,0.75); }
+
+.spinner {
+  width: 20px; height: 20px;
+  border: 2px solid var(--spinner-track);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.canvas-row { display: flex; gap: 2px; flex: 1; min-height: 160px; overflow: hidden; }
+
+.canvas-container {
+  flex: 1; position: relative; min-height: 0;
+  background: var(--canvas-bg);
+  cursor: default; outline: none; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transition: background 0.25s;
+  &.region-armed { cursor: crosshair; }
+  &.region-armed:focus-visible { box-shadow: 0 0 0 2px rgba(88,166,255,0.55) inset; }
+}
+
+[data-theme="light"] .canvas-container.region-armed:focus-visible {
+  box-shadow: 0 0 0 2px rgba(9,105,218,0.45) inset;
+}
+
+.canvas-label {
+  position: absolute; top: 3px; left: 3px; z-index: 4;
+  display: flex; align-items: center; gap: 3px;
+  background: var(--canvas-label-bg);
+  border-radius: 4px; padding: 1px 5px;
+  font-size: 9px; color: var(--text-2);
+  transition: background 0.25s;
+}
+
+.label-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent-2); flex-shrink: 0; }
+.ft-dot { background: var(--accent); }
+
+.ft-select-inline {
+  background: transparent;
+  border: none;
+  color: var(--text-2);
+  font-size: 9px; cursor: pointer; outline: none; border-radius: 3px;
+  option { background: var(--bg-1); color: var(--text-0); }
+}
+
+.image-canvas {
+  display: block;
+  max-width: calc(100% - 8px);
+  max-height: calc(100% - 8px);
+  object-fit: contain;
+  position: relative; z-index: 1;
+}
+
+.region-select-overlay {
+  position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  &.armed { box-shadow: 0 0 0 1px rgba(88,166,255,0.45) inset; }
+}
+
+[data-theme="light"] .region-select-overlay.armed { box-shadow: 0 0 0 1px rgba(9,105,218,0.4) inset; }
+
+.region-box {
+  position: absolute;
+  border: 2px solid var(--region-border);
+  background: var(--region-bg);
+  box-shadow: 0 0 0 1px var(--region-hint-bg) inset;
+  transition: background 80ms linear, border-color 80ms linear;
+  cursor: default; // only becomes grab when region-select mode is armed
+  pointer-events: auto; // re-enable: parent overlay has pointer-events:none
+  &.outer { border-color: var(--region-outer-border); background: var(--region-outer-bg); }
+}
+
+// Only show interactive cursors when region-select mode is active
+.region-select-overlay.armed .region-box { cursor: grab; }
+
+.region-resize-handle {
+  position: absolute;
+  background: var(--region-handle-bg);
+  border: 1px solid var(--region-hint-bg);
+  border-radius: 2px;
+  z-index: 2;
+  pointer-events: auto; // ensure nub handles also receive events
+}
+
+.region-handle-top {
+  top: -5px; left: 50%; transform: translateX(-50%);
+  width: 24px; height: 9px;
+  cursor: default;
+}
+
+.region-handle-bottom {
+  bottom: -5px; left: 50%; transform: translateX(-50%);
+  width: 24px; height: 9px;
+  cursor: default;
+}
+
+.region-handle-left {
+  left: -5px; top: 50%; transform: translateY(-50%);
+  width: 9px; height: 24px;
+  cursor: default;
+}
+
+.region-handle-right {
+  right: -5px; top: 50%; transform: translateY(-50%);
+  width: 9px; height: 24px;
+  cursor: default;
+}
+
+.region-handle-corner {
+  bottom: -5px; right: -5px;
+  width: 9px; height: 9px;
+  cursor: default;
+}
+
+// Resize cursors are only active in armed (region-select) mode
+.region-select-overlay.armed .region-handle-top    { cursor: ns-resize; }
+.region-select-overlay.armed .region-handle-bottom { cursor: ns-resize; }
+.region-select-overlay.armed .region-handle-left   { cursor: ew-resize; }
+.region-select-overlay.armed .region-handle-right  { cursor: ew-resize; }
+.region-select-overlay.armed .region-handle-corner { cursor: nwse-resize; }
+
+.region-select-overlay.dragging .region-box {
+  box-shadow: 0 0 0 1px var(--region-hint-bg) inset, 0 0 0 9999px rgba(0,0,0,0.14);
+  cursor: grabbing !important;
+}
+
+[data-theme="light"] .region-select-overlay.dragging .region-box {
+  box-shadow: 0 0 0 1px rgba(240,243,247,0.9) inset, 0 0 0 9999px rgba(0,0,0,0.05);
+  cursor: grabbing !important;
+}
+
+.region-select-hint {
+  position: absolute; right: 5px; bottom: 5px;
+  font-size: 9px; color: var(--text-0);
+  background: var(--region-hint-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px; padding: 2px 5px;
+}
+
+.region-badge {
+  position: absolute; top: -16px; left: 0;
+  font-size: 9px; line-height: 1; color: var(--text-0);
+  background: var(--region-hint-bg);
+  border: 1px solid var(--border);
+  border-radius: 3px; padding: 1px 4px; white-space: nowrap;
+}
+
+.empty-hint {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 3px; color: var(--border);
+}
+.hint-icon { font-size: 20px; }
+.hint-text { font-size: 10px; color: var(--text-3); }
+.hint-sub  { font-size: 9px; color: var(--bg-3); }
+
+.controls-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 4px 6px;
+  background: var(--bg-1);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  transition: background 0.25s, border-color 0.25s;
+}
+
+// Each labeled section (Img / FT)
+.bc-section {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.bc-section-label {
+  font-size: 8px;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
+  width: 16px;
+  text-align: center;
+}
+
+// Wraps the two slider rows stacked vertically
+.bc-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.bc-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bc-label {
+  font-size: 10px;
+  color: var(--text-2);
+  width: 12px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.bc-slider {
+  flex: 1;
+  min-width: 0;
+  height: 3px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.bc-val {
+  font-size: 9px;
+  color: var(--text-3);
+  width: 36px;
+  min-width: 36px;
+  flex-shrink: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bc-divider {
+  width: 1px;
+  background: var(--border);
+  flex-shrink: 0;
+  margin: 2px 5px;
+}
+
+.reset-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+  align-self: center;
+  &:hover { border-color: var(--accent); color: var(--accent); }
+}
+
+// ── Canvas zone ───────────────────────────────────────────────────────────────
+.canvas-zone {
+  flex: 1; min-height: 0; position: relative;
+  display: flex; align-items: center; justify-content: center;
+  padding: 4px; cursor: default;
+  &.zone-has-image { cursor: pointer; }
+}
+
+.zone-dashed-ring {
+  position: absolute; inset: 0;
+  border: 2px dashed var(--vp-dash-color);
+  border-radius: 5px; pointer-events: none;
+  transition: border-color 0.2s; z-index: 2;
+  &.zone-dashed-green { border-color: var(--vp-dash-green); }
+  &.zone-dashed-blue  { border-color: var(--vp-dash-blue); }
+}
+
+.zone-hover-hint {
+  position: absolute; bottom: 7px; right: 7px;
+  opacity: 0; pointer-events: none; transition: opacity 0.18s; z-index: 3;
+  span {
+    display: inline-block;
+    background: var(--hint-bg);
+    border: 1px solid var(--hint-border);
+    color: var(--hint-color);
+    font-size: 9px; border-radius: 4px;
+    padding: 2px 7px; white-space: nowrap; letter-spacing: 0.03em;
+  }
+}
+
+.canvas-zone.zone-has-image:hover .zone-hover-hint { opacity: 1; }
+
+.image-canvas.img-border-green { outline: 2px solid var(--vp-frame-green); outline-offset: -1px; }
+.image-canvas.img-border-blue  { outline: 2px solid var(--vp-frame-blue);  outline-offset: -1px; }
+
+// ── Preview modal ─────────────────────────────────────────────────────────────
+.preview-backdrop {
+  position: fixed; inset: 0;
+  background: var(--modal-backdrop);
+  z-index: 1000; display: flex;
+  align-items: center; justify-content: center;
+  backdrop-filter: blur(4px);
+  animation: fade-in 0.15s ease;
+}
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.preview-modal {
+  background: var(--modal-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+  display: flex; flex-direction: column;
+  max-width: 90vw; max-height: 90vh;
+  box-shadow: var(--modal-shadow);
+  animation: slide-up 0.18s ease;
+}
+
+@keyframes slide-up {
+  from { transform: translateY(16px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.preview-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0; gap: 16px;
+}
+
+.preview-title {
+  font-size: 11px; font-weight: 600; color: var(--text-1);
+  text-transform: uppercase; letter-spacing: 0.06em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.preview-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+.preview-btn {
+  background: rgba(88,166,255,0.12);
+  border: 1px solid rgba(88,166,255,0.4);
+  color: var(--accent);
+  border-radius: 5px; padding: 3px 10px;
+  font-size: 10px; font-family: inherit;
+  cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  &:hover { filter: brightness(1.15); }
+}
+
+[data-theme="light"] .preview-btn {
+  background: rgba(9,105,218,0.08);
+  border-color: rgba(9,105,218,0.35);
+}
+
+.preview-close {
+  background: none;
+  border: 1px solid var(--border); color: var(--text-2);
+  border-radius: 5px; padding: 3px 8px;
+  font-size: 12px; cursor: pointer; transition: all 0.15s;
+  &:hover { border-color: var(--danger); color: var(--danger); }
+}
+
+.preview-body {
+  flex: 1; min-height: 0; display: flex;
+  align-items: center; justify-content: center;
+  padding: 16px; background: var(--preview-body-bg);
+}
+
+.preview-img {
+  display: block; max-width: 80vw; max-height: 78vh;
+  object-fit: contain;
+  border: 2px solid var(--preview-img-border);
+  border-radius: 4px;
+  box-shadow: var(--preview-img-shadow);
+}

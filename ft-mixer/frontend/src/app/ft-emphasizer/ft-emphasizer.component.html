@@ -1,0 +1,897 @@
+<!-- ft-emphasizer.component.html -->
+
+<div class="emphasizer-shell">
+
+  <!-- Hidden file input -->
+  <input #fileInput type="file" accept=".png,.jpg,.jpeg,.bmp" style="display:none" (change)="onFileSelected($event)" />
+
+  <!-- ── Main layout: sidebar + viewport area ──────────────────────────────── -->
+  <div class="main-layout">
+
+    <!-- ══ LEFT SIDEBAR – Operations Panel ══════════════════════════════════ -->
+    <aside class="ops-sidebar">
+
+      <div class="ops-header">
+        <span class="ops-icon">⚙</span>
+        <span class="ops-title">Operations</span>
+      </div>
+
+      <!-- Mode toggle -->
+      <div class="mode-toggle-bar">
+        <button class="mode-toggle-btn" [class.active]="userMode === 'technical'" (click)="userMode = 'technical'">
+          <span class="mode-btn-icon">🔬</span> Technical
+        </button>
+        <button class="mode-toggle-btn" [class.active]="userMode === 'simple'" (click)="userMode = 'simple'">
+          <span class="mode-btn-icon">🎨</span> Simple
+        </button>
+      </div>
+
+      <!-- Operation selector -->
+      <div class="ops-section">
+        <label class="ops-label">{{ userMode === 'simple' ? 'Effect' : 'Operation' }}</label>
+        <select class="ops-select" [(ngModel)]="selectedOperation">
+          <option *ngFor="let op of activeOperationOptions" [value]="op.value">{{ op.label }}</option>
+        </select>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── SHIFT settings ──────────────────────────────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="selectedOperation === 'shift'">
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Move Settings' : 'Shift Parameters' }}</span>
+          </div>
+
+          <div class="simple-hint" *ngIf="userMode === 'simple'">
+            Slide the image left/right or up/down. Positive moves right or down, negative moves left or up.
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="param-label">{{ userMode === 'simple' ? 'Left / Right' : 'Shift X' }}</span>
+              <span class="param-value">{{ shiftX }} px</span>
+            </div>
+            <input type="range" class="ops-slider" [min]="shiftXMin" [max]="shiftXMax" step="1" [(ngModel)]="shiftX" />
+            <div class="slider-bounds"><span>{{ shiftXMin }}</span><span>{{ shiftXMax }}</span></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="param-label">{{ userMode === 'simple' ? 'Up / Down' : 'Shift Y' }}</span>
+              <span class="param-value">{{ shiftY }} px</span>
+            </div>
+            <input type="range" class="ops-slider" [min]="shiftYMin" [max]="shiftYMax" step="1" [(ngModel)]="shiftY" />
+            <div class="slider-bounds"><span>{{ shiftYMin }}</span><span>{{ shiftYMax }}</span></div>
+          </div>
+
+          <div class="toggle-group">
+            <span class="param-label">{{ userMode === 'simple' ? 'Wrap Around' : 'Cyclic' }}</span>
+            <div class="toggle-pills">
+              <button class="toggle-pill" [class.active]="cyclicShift" (click)="cyclicShift = true">Yes</button>
+              <button class="toggle-pill" [class.active]="!cyclicShift" (click)="cyclicShift = false">No</button>
+            </div>
+          </div>
+
+          <div class="toggle-group">
+            <span class="param-label">{{ userMode === 'simple' ? 'Mirror Image' : 'Flip' }}</span>
+            <div class="toggle-pills">
+              <button class="toggle-pill" [class.active]="flipImage" (click)="flipImage = true">Yes</button>
+              <button class="toggle-pill" [class.active]="!flipImage" (click)="flipImage = false">No</button>
+            </div>
+          </div>
+
+          <div class="select-group" *ngIf="!cyclicShift">
+            <span class="param-label">{{ userMode === 'simple' ? 'Fill gaps with' : 'Fill empty' }}</span>
+            <select class="ops-select-sm" [(ngModel)]="shiftFill">
+              <option value="black">Black</option>
+              <option value="white">White</option>
+              <option value="mirror">Mirror</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ops-section">
+          <label class="ops-label">{{ userMode === 'simple' ? 'Apply to' : 'Apply on' }}</label>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="shiftTarget === 'spatial'" (click)="shiftTarget = 'spatial'">
+              <span class="aob-icon">⊞</span><span class="aob-text">{{ userMode === 'simple' ? 'Image Pixels' :
+                'Spatial' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="shiftTarget === 'ft'" (click)="shiftTarget = 'ft'">
+              <span class="aob-icon">〜</span><span class="aob-text">{{ userMode === 'simple' ? 'Frequency Data' : 'FT'
+                }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── 2D WINDOW settings ──────────────────────────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="selectedOperation === 'window'">
+
+        <!-- ── Mode toggle ──────────────────────────────────────────────── -->
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Filter Style' : 'Mode' }}</span></div>
+          <div class="simple-hint" *ngIf="userMode === 'simple'">
+            Choose how to apply the blur: once over the whole image, or by sliding a small patch across it.
+          </div>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="windowMode === 'single'" (click)="windowMode = 'single'">
+              <span class="aob-icon">▣</span><span class="aob-text">{{ userMode === 'simple' ? 'Whole Image' : 'Single
+                Window' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="windowMode === 'conv'" (click)="windowMode = 'conv'">
+              <span class="aob-icon">⧉</span><span class="aob-text">{{ userMode === 'simple' ? 'Patch by Patch' :
+                'Sliding Conv' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ── Window type selector ─────────────────────────────────────── -->
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Blur Shape' : 'Window Type' }}</span></div>
+          <div class="window-type-grid">
+            <button *ngFor="let wt of windowTypeOptions" class="window-type-btn"
+              [class.active]="windowType === wt.value" (click)="windowType = $any(wt.value)">
+              {{ wt.label }}
+            </button>
+          </div>
+
+          <!-- ════════════════════════════════════════════════════════════ -->
+          <!-- SINGLE WINDOW params                                        -->
+          <!-- ════════════════════════════════════════════════════════════ -->
+          <ng-container *ngIf="windowMode === 'single'">
+
+            <!-- Rectangular -->
+            <ng-container *ngIf="windowType === 'rectangular'">
+              <div class="settings-divider"><span>Rectangle Size</span></div>
+              <div class="slider-group">
+                <div class="slider-header"><span class="param-label">Height</span><span class="param-value">{{ winHeight
+                    }}%</span></div>
+                <input type="range" class="ops-slider" min="1" max="100" step="1" [(ngModel)]="winHeight" />
+                <div class="slider-bounds"><span>1%</span><span>100%</span></div>
+              </div>
+              <div class="slider-group">
+                <div class="slider-header"><span class="param-label">Width</span><span class="param-value">{{ winWidth
+                    }}%</span></div>
+                <input type="range" class="ops-slider" min="1" max="100" step="1" [(ngModel)]="winWidth" />
+                <div class="slider-bounds"><span>1%</span><span>100%</span></div>
+              </div>
+            </ng-container>
+
+            <!-- Gaussian -->
+            <ng-container *ngIf="windowType === 'gaussian'">
+              <div class="settings-divider"><span>Gaussian σ (% of half-dimension)</span></div>
+              <div class="slider-group">
+                <div class="slider-header"><span class="param-label">σ Vertical</span><span class="param-value">{{
+                    sigmaY }}%</span></div>
+                <input type="range" class="ops-slider" min="1" max="100" step="1" [(ngModel)]="sigmaY" />
+                <div class="slider-bounds"><span>1%</span><span>100%</span></div>
+              </div>
+              <div class="slider-group">
+                <div class="slider-header"><span class="param-label">σ Horizontal</span><span class="param-value">{{
+                    sigmaX }}%</span></div>
+                <input type="range" class="ops-slider" min="1" max="100" step="1" [(ngModel)]="sigmaX" />
+                <div class="slider-bounds"><span>1%</span><span>100%</span></div>
+              </div>
+            </ng-container>
+
+            <!-- Hamming -->
+            <ng-container *ngIf="windowType === 'hamming'">
+              <div class="settings-divider"><span>Hamming Window Size</span></div>
+              <div class="slider-group">
+                <div class="slider-header"><span class="param-label">Height</span><span class="param-value">{{ winHeight
+                    }}%</span></div>
+                <input type="range" class="ops-slider" min="1" max="100" step="1" [(ngModel)]="winHeight" />
+                <div class="slider-bounds"><span>1%</span><span>100%</span></div>
+              </div>
+              <div class="slider-group">
+                <div class="slider-header"><span class="param-label">Width</span><span class="param-value">{{ winWidth
+                    }}%</span></div>
+                <input type="range" class="ops-slider" min="1" max="100" step="1" [(ngModel)]="winWidth" />
+                <div class="slider-bounds"><span>1%</span><span>100%</span></div>
+              </div>
+            </ng-container>
+
+            <!-- Hanning -->
+            <ng-container *ngIf="windowType === 'hanning'">
+              <div class="settings-divider"><span>Hanning Window Size</span></div>
+              <div class="slider-group">
+                <div class="slider-header"><span class="param-label">Height</span><span class="param-value">{{ winHeight
+                    }}%</span></div>
+                <input type="range" class="ops-slider" min="1" max="100" step="1" [(ngModel)]="winHeight" />
+                <div class="slider-bounds"><span>1%</span><span>100%</span></div>
+              </div>
+              <div class="slider-group">
+                <div class="slider-header"><span class="param-label">Width</span><span class="param-value">{{ winWidth
+                    }}%</span></div>
+                <input type="range" class="ops-slider" min="1" max="100" step="1" [(ngModel)]="winWidth" />
+                <div class="slider-bounds"><span>1%</span><span>100%</span></div>
+              </div>
+            </ng-container>
+
+
+
+          </ng-container><!-- /single -->
+
+          <!-- ════════════════════════════════════════════════════════════ -->
+          <!-- SLIDING CONV params                                         -->
+          <!-- ════════════════════════════════════════════════════════════ -->
+          <ng-container *ngIf="windowMode === 'conv'">
+
+            <!-- Shared kernel + overlap params -->
+            <div class="settings-divider"><span>Kernel Size</span></div>
+            <div class="slider-group">
+              <div class="slider-header"><span class="param-label">Height (px)</span><span class="param-value">{{
+                  convKernelH }}</span></div>
+              <input type="range" class="ops-slider" min="3" max="101" step="2" [(ngModel)]="convKernelH" />
+              <div class="slider-bounds"><span>3</span><span>101</span></div>
+            </div>
+            <div class="slider-group">
+              <div class="slider-header"><span class="param-label">Width (px)</span><span class="param-value">{{
+                  convKernelW }}</span></div>
+              <input type="range" class="ops-slider" min="3" max="101" step="2" [(ngModel)]="convKernelW" />
+              <div class="slider-bounds"><span>3</span><span>101</span></div>
+            </div>
+
+            <div class="settings-divider"><span>Sliding Parameters</span></div>
+            <div class="slider-group">
+              <div class="slider-header"><span class="param-label">Overlap</span><span class="param-value">{{
+                  convOverlap }}%</span></div>
+              <input type="range" class="ops-slider" min="0" max="95" step="5" [(ngModel)]="convOverlap" />
+              <div class="slider-bounds"><span>0% (no overlap)</span><span>95%</span></div>
+            </div>
+
+            <!-- Gaussian-specific kernel params -->
+            <ng-container *ngIf="windowType === 'gaussian'">
+              <div class="settings-divider"><span>Gaussian Kernel σ</span></div>
+              <div class="slider-group">
+                <div class="slider-header"><span class="param-label">σ Vertical</span><span class="param-value">{{
+                    convSigmaY }}%</span></div>
+                <input type="range" class="ops-slider" min="5" max="100" step="5" [(ngModel)]="convSigmaY" />
+                <div class="slider-bounds"><span>5%</span><span>100%</span></div>
+              </div>
+              <div class="slider-group">
+                <div class="slider-header"><span class="param-label">σ Horizontal</span><span class="param-value">{{
+                    convSigmaX }}%</span></div>
+                <input type="range" class="ops-slider" min="5" max="100" step="5" [(ngModel)]="convSigmaX" />
+                <div class="slider-bounds"><span>5%</span><span>100%</span></div>
+              </div>
+            </ng-container>
+
+            <!-- Info hint -->
+            <div class="conv-info-hint">
+              <span class="hint-icon">ℹ</span>
+              <span>Stride&nbsp;=&nbsp;kernel&nbsp;×&nbsp;(1&nbsp;−&nbsp;overlap).
+                At 0% overlap the kernel tiles without overlap;
+                at higher values patches overlap more,
+                producing smoother blending.</span>
+            </div>
+
+          </ng-container><!-- /conv -->
+
+        </div><!-- /.ops-section (type + params) -->
+
+        <div class="ops-section">
+          <label class="ops-label">{{ userMode === 'simple' ? 'Apply to' : 'Apply on' }}</label>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="windowTarget === 'spatial'"
+              (click)="windowTarget = 'spatial'">
+              <span class="aob-icon">⊞</span><span class="aob-text">{{ userMode === 'simple' ? 'Image Pixels' :
+                'Spatial' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="windowTarget === 'ft'" (click)="windowTarget = 'ft'">
+              <span class="aob-icon">〜</span><span class="aob-text">{{ userMode === 'simple' ? 'Frequency Data' : 'FT'
+                }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── STRETCH settings ────────────────────────────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="selectedOperation === 'stretch'">
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Zoom Level' : 'Scale Factors' }}</span></div>
+
+          <div class="toggle-group">
+            <span class="param-label">{{ userMode === 'simple' ? 'Keep proportions' : 'Lock X = Y' }}</span>
+            <div class="toggle-pills">
+              <button class="toggle-pill" [class.active]="stretchLinkAxes" (click)="stretchLinkAxes = true">Yes</button>
+              <button class="toggle-pill" [class.active]="!stretchLinkAxes"
+                (click)="stretchLinkAxes = false">No</button>
+            </div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header"><span class="param-label">{{ userMode === 'simple' ? 'Horizontal Zoom' : 'Factor
+                X' }}</span><span class="param-value">{{ stretchFactorX | number:'1.2-2' }}×</span></div>
+            <input type="range" class="ops-slider" min="0.1" max="4" step="0.05" [(ngModel)]="stretchFactorX"
+              (ngModelChange)="onStretchXChange()" />
+            <div class="slider-bounds"><span>0.1×</span><span>4×</span></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header"><span class="param-label">{{ userMode === 'simple' ? 'Vertical Zoom' : 'Factor Y'
+                }}</span><span class="param-value">{{ stretchFactorY | number:'1.2-2' }}×</span></div>
+            <input type="range" class="ops-slider" min="0.1" max="4" step="0.05" [(ngModel)]="stretchFactorY"
+              (ngModelChange)="onStretchYChange()" />
+            <div class="slider-bounds"><span>0.1×</span><span>4×</span></div>
+          </div>
+
+          <div class="settings-divider"><span>Precise Entry</span></div>
+          <div class="numeric-row">
+            <div class="numeric-field">
+              <label class="param-label">X</label>
+              <input type="number" class="ops-number" min="0.05" max="8" step="0.01" [(ngModel)]="stretchFactorX"
+                (ngModelChange)="onStretchXChange()" />
+            </div>
+            <div class="numeric-field">
+              <label class="param-label">Y</label>
+              <input type="number" class="ops-number" min="0.05" max="8" step="0.01" [(ngModel)]="stretchFactorY"
+                (ngModelChange)="onStretchYChange()" />
+            </div>
+          </div>
+
+          <div class="param-hint" *ngIf="userMode === 'technical'">
+            Spatial: zoom pixels → show FT.<br>
+            FT: stretch spectrum → IFFT.
+          </div>
+          <div class="simple-hint" *ngIf="userMode === 'simple'">
+            Values below 1× shrink the image; above 1× enlarge it. Lock proportions to zoom uniformly.
+          </div>
+        </div>
+
+        <div class="ops-section">
+          <label class="ops-label">{{ userMode === 'simple' ? 'Apply to' : 'Apply on' }}</label>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="stretchTarget === 'spatial'"
+              (click)="stretchTarget = 'spatial'">
+              <span class="aob-icon">⊞</span><span class="aob-text">{{ userMode === 'simple' ? 'Image Pixels' :
+                'Spatial' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="stretchTarget === 'ft'" (click)="stretchTarget = 'ft'">
+              <span class="aob-icon">〜</span><span class="aob-text">{{ userMode === 'simple' ? 'Frequency Data' : 'FT'
+                }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── DIFFERENTIATE settings ──────────────────────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="selectedOperation === 'differentiate'">
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Edge Direction' : 'Derivative Parameters'
+              }}</span></div>
+          <div class="param-hint" *ngIf="userMode === 'technical'">
+            Spatial: finite-difference gradient.<br>
+            FT: multiply by j·2πf → IFFT.
+          </div>
+          <div class="simple-hint" *ngIf="userMode === 'simple'">
+            Highlights edges in your image. Choose which direction of edges to detect.
+          </div>
+          <label class="ops-label">{{ userMode === 'simple' ? 'Detect edges going' : 'Differentiate along' }}</label>
+          <div class="axis-btn-group">
+            <button class="axis-btn" [class.active]="diffIntAxes === 'x'" (click)="diffIntAxes = 'x'">{{ userMode ===
+              'simple' ? 'Horizontal' : '∂/∂x' }}</button>
+            <button class="axis-btn" [class.active]="diffIntAxes === 'y'" (click)="diffIntAxes = 'y'">{{ userMode ===
+              'simple' ? 'Vertical' : '∂/∂y' }}</button>
+            <button class="axis-btn" [class.active]="diffIntAxes === 'xy'" (click)="diffIntAxes = 'xy'">{{ userMode ===
+              'simple' ? 'All' : '|∇|' }}</button>
+          </div>
+          <div class="axis-btn-labels">
+            <span>{{ userMode === 'simple' ? 'Left→Right' : 'Horiz.' }}</span><span>{{ userMode === 'simple' ?
+              'Top→Bottom' : 'Vert.' }}</span><span>{{ userMode === 'simple' ? 'All edges' : 'Magnitude' }}</span>
+          </div>
+        </div>
+
+        <div class="ops-section">
+          <label class="ops-label">{{ userMode === 'simple' ? 'Apply to' : 'Apply on' }}</label>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="diffTarget === 'spatial'" (click)="diffTarget = 'spatial'">
+              <span class="aob-icon">⊞</span><span class="aob-text">{{ userMode === 'simple' ? 'Image Pixels' :
+                'Spatial' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="diffTarget === 'ft'" (click)="diffTarget = 'ft'">
+              <span class="aob-icon">〜</span><span class="aob-text">{{ userMode === 'simple' ? 'Frequency Data' : 'FT'
+                }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── INTEGRATE settings ───────────────────────────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="selectedOperation === 'integrate'">
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Smoothing Direction' : 'Integration
+              Parameters' }}</span></div>
+          <div class="param-hint" *ngIf="userMode === 'technical'">
+            Spatial: cumulative sum (discrete antiderivative).<br>
+            FT: divide by j·2πf → IFFT. DC zeroed.
+          </div>
+          <div class="simple-hint" *ngIf="userMode === 'simple'">
+            Gradually blends brightness across the image, creating a soft, flowing look.
+          </div>
+          <label class="ops-label">{{ userMode === 'simple' ? 'Smooth along' : 'Integrate along' }}</label>
+          <div class="axis-btn-group">
+            <button class="axis-btn" [class.active]="diffIntAxes === 'x'" (click)="diffIntAxes = 'x'">{{ userMode ===
+              'simple' ? 'Horizontal' : '∫dx' }}</button>
+            <button class="axis-btn" [class.active]="diffIntAxes === 'y'" (click)="diffIntAxes = 'y'">{{ userMode ===
+              'simple' ? 'Vertical' : '∫dy' }}</button>
+            <button class="axis-btn" [class.active]="diffIntAxes === 'xy'" (click)="diffIntAxes = 'xy'">{{ userMode ===
+              'simple' ? 'Both' : '∫∫dxdy' }}</button>
+          </div>
+          <div class="axis-btn-labels">
+            <span>{{ userMode === 'simple' ? 'Left→Right' : 'Horiz.' }}</span><span>{{ userMode === 'simple' ?
+              'Top→Bottom' : 'Vert.' }}</span><span>{{ userMode === 'simple' ? 'All dirs' : 'Double' }}</span>
+          </div>
+        </div>
+
+        <div class="ops-section">
+          <label class="ops-label">{{ userMode === 'simple' ? 'Apply to' : 'Apply on' }}</label>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="diffTarget === 'spatial'" (click)="diffTarget = 'spatial'">
+              <span class="aob-icon">⊞</span><span class="aob-text">{{ userMode === 'simple' ? 'Image Pixels' :
+                'Spatial' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="diffTarget === 'ft'" (click)="diffTarget = 'ft'">
+              <span class="aob-icon">〜</span><span class="aob-text">{{ userMode === 'simple' ? 'Frequency Data' : 'FT'
+                }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── MIRROR settings ──────────────────────────────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="selectedOperation === 'mirror'">
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Flip Settings' : 'Mirror / Symmetry' }}</span>
+          </div>
+
+          <div class="simple-hint" *ngIf="userMode === 'simple'">
+            Flip the image like looking in a mirror. Choose the direction to flip.
+          </div>
+
+          <label class="ops-label">{{ userMode === 'simple' ? 'Flip direction' : 'Mirror Axis' }}</label>
+          <div [class]="userMode === 'simple' ? 'axis-btn-group axis-btn-group--wrap' : 'axis-btn-group'">
+            <button class="axis-btn" [class.active]="mirrorAxis === 'x'" (click)="mirrorAxis = 'x'">{{ userMode ===
+              'simple' ? 'Top ↔ Bottom' : 'X' }}</button>
+            <button class="axis-btn" [class.active]="mirrorAxis === 'y'" (click)="mirrorAxis = 'y'">{{ userMode ===
+              'simple' ? 'Left ↔ Right' : 'Y' }}</button>
+            <button class="axis-btn" [class.active]="mirrorAxis === 'origin'" (click)="mirrorAxis = 'origin'">{{
+              userMode === 'simple' ? 'Both' : 'Origin' }}</button>
+          </div>
+          <div *ngIf="userMode !== 'simple'" class="axis-btn-labels">
+            <span>Horiz.</span><span>Vert.</span><span>Both</span>
+          </div>
+
+          <div class="settings-divider" style="margin-top: 12px;"><span>{{ userMode === 'simple' ? 'Keep original' :
+              'Duplication' }}</span></div>
+          <div class="toggle-group">
+            <span class="param-label">{{ userMode === 'simple' ? 'Show both sides' : 'Duplicate' }}</span>
+            <div class="toggle-pills">
+              <button class="toggle-pill" [class.active]="mirrorDuplicate" (click)="mirrorDuplicate = true">Yes</button>
+              <button class="toggle-pill" [class.active]="!mirrorDuplicate"
+                (click)="mirrorDuplicate = false">No</button>
+            </div>
+          </div>
+          <div class="param-hint">
+            <strong>No:</strong> Flip the entire image about the axis.<br>
+            <strong>Yes:</strong> Keep the entire image and paste its reflection on the other side.
+          </div>
+        </div>
+
+        <div class="ops-section">
+          <label class="ops-label">{{ userMode === 'simple' ? 'Apply to' : 'Apply on' }}</label>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="mirrorTarget === 'spatial'"
+              (click)="mirrorTarget = 'spatial'">
+              <span class="aob-icon">⊞</span><span class="aob-text">{{ userMode === 'simple' ? 'Image Pixels' :
+                'Spatial' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="mirrorTarget === 'ft'" (click)="mirrorTarget = 'ft'">
+              <span class="aob-icon">〜</span><span class="aob-text">{{ userMode === 'simple' ? 'Frequency Data' : 'FT'
+                }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── MAKE EVEN settings ───────────────────────────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="selectedOperation === 'make_even'">
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Symmetrize' : 'Make Even' }}</span></div>
+          <div class="param-hint" *ngIf="userMode === 'technical'">
+            Makes the image <strong>even-symmetric</strong> around its centre.<br><br>
+            An even signal satisfies <em>f(-x) = f(x)</em>.<br><br>
+            <strong>Spatial:</strong> even(x) = (f(x) + f(-x)) / 2<br>
+            <strong>FT:</strong> Keep only the real part of the FFT (set imaginary to zero), then IFFT back.
+          </div>
+          <div class="simple-hint" *ngIf="userMode === 'simple'">
+            Averages the image with its own mirror, making it perfectly symmetric. Bright areas on one side are balanced
+            with the other.
+          </div>
+        </div>
+
+        <div class="ops-section">
+          <label class="ops-label">{{ userMode === 'simple' ? 'Apply to' : 'Apply on' }}</label>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="makeEvenTarget === 'spatial'"
+              (click)="makeEvenTarget = 'spatial'">
+              <span class="aob-icon">⊞</span><span class="aob-text">{{ userMode === 'simple' ? 'Image Pixels' :
+                'Spatial' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="makeEvenTarget === 'ft'" (click)="makeEvenTarget = 'ft'">
+              <span class="aob-icon">〜</span><span class="aob-text">{{ userMode === 'simple' ? 'Frequency Data' : 'FT'
+                }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── MAKE ODD settings ────────────────────────────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="selectedOperation === 'make_odd'">
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Extract Contrast' : 'Make Odd' }}</span></div>
+          <div class="param-hint" *ngIf="userMode === 'technical'">
+            Makes the image <strong>odd-symmetric</strong> around its centre.<br><br>
+            An odd signal satisfies <em>f(-x) = -f(x)</em>.<br><br>
+            <strong>Spatial:</strong> odd(x) = (f(x) - f(-x)) / 2<br>
+            <strong>FT:</strong> Keep only the imaginary part of the FFT (set real to zero), then IFFT back.
+          </div>
+          <div class="simple-hint" *ngIf="userMode === 'simple'">
+            Subtracts the mirror of the image from itself, keeping only differences between sides — highlights edges and
+            asymmetric detail.
+          </div>
+        </div>
+
+        <div class="ops-section">
+          <label class="ops-label">{{ userMode === 'simple' ? 'Apply to' : 'Apply on' }}</label>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="makeOddTarget === 'spatial'"
+              (click)="makeOddTarget = 'spatial'">
+              <span class="aob-icon">⊞</span><span class="aob-text">{{ userMode === 'simple' ? 'Image Pixels' :
+                'Spatial' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="makeOddTarget === 'ft'" (click)="makeOddTarget = 'ft'">
+              <span class="aob-icon">〜</span><span class="aob-text">{{ userMode === 'simple' ? 'Frequency Data' : 'FT'
+                }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── ROTATE settings ──────────────────────────────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="selectedOperation === 'rotate'">
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Spin Angle' : 'Rotation' }}</span></div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="param-label">{{ userMode === 'simple' ? 'Degrees to spin' : 'Angle' }}</span>
+              <span class="param-value">{{ rotateAngle }}°</span>
+            </div>
+            <input type="range" class="ops-slider" min="0" max="360" step="1" [(ngModel)]="rotateAngle" />
+            <div class="slider-bounds"><span>0°</span><span>360°</span></div>
+          </div>
+
+          <div class="settings-divider"><span>Precise Entry</span></div>
+          <div class="numeric-row">
+            <div class="numeric-field">
+              <label class="param-label">Degrees</label>
+              <input type="number" class="ops-number" min="0" max="360" step="1" [(ngModel)]="rotateAngle" />
+            </div>
+          </div>
+
+          <div class="settings-divider" style="margin-top: 12px;"><span>{{ userMode === 'simple' ? 'Canvas' : 'Canvas
+              Size' }}</span></div>
+          <div class="toggle-group">
+            <span class="param-label">{{ userMode === 'simple' ? 'Fit full image' : 'Expand' }}</span>
+            <div class="toggle-pills">
+              <button class="toggle-pill" [class.active]="rotateExpand" (click)="rotateExpand = true">Yes</button>
+              <button class="toggle-pill" [class.active]="!rotateExpand" (click)="rotateExpand = false">No</button>
+            </div>
+          </div>
+          <div class="param-hint">
+            <strong>Yes:</strong> Enlarge the canvas to include all rotated parts.<br>
+            <strong>No:</strong> Keep original size, crop parts outside the frame.
+          </div>
+        </div>
+
+        <div class="ops-section">
+          <label class="ops-label">{{ userMode === 'simple' ? 'Apply to' : 'Apply on' }}</label>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="rotateTarget === 'spatial'"
+              (click)="rotateTarget = 'spatial'">
+              <span class="aob-icon">⊞</span><span class="aob-text">{{ userMode === 'simple' ? 'Image Pixels' :
+                'Spatial' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="rotateTarget === 'ft'" (click)="rotateTarget = 'ft'">
+              <span class="aob-icon">〜</span><span class="aob-text">{{ userMode === 'simple' ? 'Frequency Data' : 'FT'
+                }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── COMPLEX EXPONENTIAL settings ──────────────────────────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="selectedOperation === 'complex_exp'">
+        <div class="ops-section">
+          <div class="settings-divider"><span>{{ userMode === 'simple' ? 'Wave Pattern Settings' : 'Complex Exponential'
+              }}</span></div>
+
+          <div class="param-hint" *ngIf="userMode === 'technical'">
+            Multiply by
+            <em>A · e<sup>j2π(u₀·x/W + v₀·y/H)</sup></em><br><br>
+            <strong>Spatial:</strong> Modulate pixels by complex exponential
+            → <em>Frequency Shift</em>: spectrum translates by (u₀, v₀).<br>
+            <strong>FT:</strong> Multiply spectrum by complex exponential (phase ramp)
+            → <em>Spatial Translation</em>: image shifts by (u₀, v₀) pixels.
+          </div>
+          <div class="simple-hint" *ngIf="userMode === 'simple'">
+            Overlays a repeating wave pattern onto the image. Adjust strength and the wave's direction to create ripple
+            or stripe effects.
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="param-label">{{ userMode === 'simple' ? 'Wave Strength' : 'Magnitude (A)' }}</span>
+              <span class="param-value">{{ cexpMagnitude | number:'1.2-2' }}</span>
+            </div>
+            <input type="range" class="ops-slider" min="0.1" max="5" step="0.1" [(ngModel)]="cexpMagnitude" />
+            <div class="slider-bounds"><span>0.1</span><span>5.0</span></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="param-label">{{ userMode === 'simple' ? 'Horizontal Ripple' : 'Freq X (u₀)' }}</span>
+              <span class="param-value">{{ cexpFreqX }} cycles</span>
+            </div>
+            <input type="range" class="ops-slider" [min]="cexpFreqXMin" [max]="cexpFreqXMax" step="1"
+              [(ngModel)]="cexpFreqX" />
+            <div class="slider-bounds">
+              <span>{{ cexpFreqXMin }}</span><span>{{ cexpFreqXMax }}</span>
+            </div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="param-label">{{ userMode === 'simple' ? 'Vertical Ripple' : 'Freq Y (v₀)' }}</span>
+              <span class="param-value">{{ cexpFreqY }} cycles</span>
+            </div>
+            <input type="range" class="ops-slider" [min]="cexpFreqYMin" [max]="cexpFreqYMax" step="1"
+              [(ngModel)]="cexpFreqY" />
+            <div class="slider-bounds">
+              <span>{{ cexpFreqYMin }}</span><span>{{ cexpFreqYMax }}</span>
+            </div>
+          </div>
+
+          <div class="settings-divider"><span>Precise Entry</span></div>
+          <div class="numeric-row">
+            <div class="numeric-field">
+              <label class="param-label">A</label>
+              <input type="number" class="ops-number" min="0.01" max="10" step="0.1" [(ngModel)]="cexpMagnitude" />
+            </div>
+            <div class="numeric-field">
+              <label class="param-label">u₀</label>
+              <input type="number" class="ops-number" [min]="cexpFreqXMin" [max]="cexpFreqXMax" step="1"
+                [(ngModel)]="cexpFreqX" />
+            </div>
+            <div class="numeric-field">
+              <label class="param-label">v₀</label>
+              <input type="number" class="ops-number" [min]="cexpFreqYMin" [max]="cexpFreqYMax" step="1"
+                [(ngModel)]="cexpFreqY" />
+            </div>
+          </div>
+        </div>
+
+        <div class="ops-section">
+          <label class="ops-label">{{ userMode === 'simple' ? 'Apply to' : 'Apply on' }}</label>
+          <div class="apply-on-boxes">
+            <button class="apply-on-box" [class.selected]="cexpTarget === 'spatial'" (click)="cexpTarget = 'spatial'">
+              <span class="aob-icon">⊞</span><span class="aob-text">{{ userMode === 'simple' ? 'Image Pixels' :
+                'Spatial' }}</span>
+            </button>
+            <button class="apply-on-box" [class.selected]="cexpTarget === 'ft'" (click)="cexpTarget = 'ft'">
+              <span class="aob-icon">〜</span><span class="aob-text">{{ userMode === 'simple' ? 'Frequency Data' : 'FT'
+                }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- ── MULTIPLE FT (FTⁿ) — global, technical mode only ──────────── -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <ng-container *ngIf="userMode === 'technical' && hasInputImage">
+        <div class="ops-section">
+          <div class="settings-divider"><span>Multiple FT (FTⁿ)</span></div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="param-label">n (FT applications)</span>
+              <span class="param-value">{{ multiFtN }}</span>
+            </div>
+          </div>
+
+          <div class="numeric-row">
+            <div class="numeric-field" style="display: flex; align-items: center; gap: 8px;">
+              <button class="toggle-pill" [disabled]="multiFtN <= 0" (click)="multiFtN = multiFtN - 1"
+                style="min-width: 36px;">−</button>
+              <input type="number" class="ops-number" min="0" max="1000" step="1" [(ngModel)]="multiFtN"
+                style="width: 80px; text-align: center;" />
+              <button class="toggle-pill" (click)="multiFtN = multiFtN + 1" style="min-width: 36px;">+</button>
+            </div>
+          </div>
+
+          <div class="param-hint" style="margin-top: 8px;">
+            <strong>Effective:</strong> FT<sup>{{ multiFtN }}</sup> = FT<sup>{{ multiFtN % 4 }}</sup>
+            <span *ngIf="multiFtN % 4 === 0"> → Original output</span>
+            <span *ngIf="multiFtN % 4 === 1"> → Fourier Transform</span>
+            <span *ngIf="multiFtN % 4 === 2"> → Flipped output</span>
+            <span *ngIf="multiFtN % 4 === 3"> → Inverse FT</span>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- Spacer -->
+      <div class="ops-spacer"></div>
+
+      <!-- Status message -->
+      <div class="ops-status" *ngIf="opStatusMessage" [class.error]="opStatusIsError">
+        {{ opStatusMessage }}
+      </div>
+
+      <!-- Apply button -->
+      <button class="apply-btn" [disabled]="!hasInputImage || isApplying" (click)="onApply()">
+        <span class="apply-spinner" *ngIf="isApplying"></span>
+        <span *ngIf="!isApplying">▶ Apply</span>
+        <span *ngIf="isApplying">Applying…</span>
+      </button>
+
+    </aside>
+
+    <!-- ══ VIEWPORT AREA ════════════════════════════════════════════════════ -->
+    <div class="viewport-area">
+
+      <!-- ── Input Row ──────────────────────────────────────────────────── -->
+      <div class="viewport-row">
+
+        <!-- INPUT SPATIAL -->
+        <div class="viewport-card input-card">
+          <div class="viewport-header">
+            <span class="vp-dot dot-green"></span>
+            <span class="vp-label">Input Spatial</span>
+            <span class="vp-hint" *ngIf="!hasInputImage">double-click to load</span>
+          </div>
+          <div class="vp-loading" *ngIf="isLoadingInput">
+            <div class="spinner"></div><span>Computing FT…</span>
+          </div>
+          <div class="canvas-area vp-dashed-zone" [class.vp-zone-loaded]="hasInputImage">
+            <canvas #inputSpatialCanvas class="vp-canvas" [class.vp-img-frame]="hasInputImage"
+              [class.vp-img-frame-green]="hasInputImage" (click)="onInputSpatialCanvasClick($event)"></canvas>
+            <div class="vp-hover-hint" *ngIf="hasInputImage"><span>🔍 Click to preview · double-click to replace</span>
+            </div>
+            <div class="empty-state" *ngIf="!hasInputImage && !isLoadingInput"
+              (dblclick)="fileInputRef.nativeElement.click()">
+              <div class="empty-icon">⊞</div>
+              <div class="empty-text">Double-click to load image</div>
+              <div class="empty-sub">PNG · JPG · BMP</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INPUT FT -->
+        <div class="viewport-card ft-card">
+          <div class="viewport-header">
+            <span class="vp-dot dot-blue"></span>
+            <span class="vp-label">Input FT</span>
+            <select *ngIf="hasInputImage" [(ngModel)]="inputFtComponent" (ngModelChange)="onInputFtComponentChange()"
+              class="ft-selector">
+              <option *ngFor="let opt of ftComponentOptions" [value]="opt.value">{{ opt.label }}</option>
+            </select>
+          </div>
+          <div class="canvas-area vp-dashed-zone vp-dashed-blue" [class.vp-zone-loaded]="hasInputImage"
+            (click)="hasInputImage && openEmpPreview('input-ft', $event)">
+            <canvas #inputFtCanvas class="vp-canvas" [class.vp-img-frame]="hasInputImage"
+              [class.vp-img-frame-blue]="hasInputImage"></canvas>
+            <div class="vp-hover-hint" *ngIf="hasInputImage"><span>🔍 Click to preview</span></div>
+            <div class="empty-state" *ngIf="!hasInputImage">
+              <div class="empty-icon">〜</div>
+              <div class="empty-text">FT appears after loading image</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ── Row divider ─────────────────────────────────────────────────── -->
+      <div class="row-divider">
+        <div class="divider-line"></div>
+        <span class="divider-label">OUTPUT</span>
+        <div class="divider-line"></div>
+      </div>
+
+      <!-- ── Output Row ─────────────────────────────────────────────────── -->
+      <div class="viewport-row">
+
+        <!-- OUTPUT SPATIAL -->
+        <div class="viewport-card output-card">
+          <div class="viewport-header">
+            <span class="vp-dot dot-orange"></span>
+            <span class="vp-label">{{ outputSpatialLabel }}</span>
+          </div>
+          <div class="canvas-area vp-dashed-zone vp-dashed-orange" [class.vp-zone-loaded]="hasOutputImage"
+            (click)="hasOutputImage && openEmpPreview('output-spatial', $event)">
+            <canvas #outputSpatialCanvas class="vp-canvas" [class.vp-img-frame]="hasOutputImage"
+              [class.vp-img-frame-orange]="hasOutputImage"></canvas>
+            <div class="vp-hover-hint" *ngIf="hasOutputImage"><span>🔍 Click to preview</span></div>
+            <div class="empty-state output-empty" *ngIf="!hasOutputImage">
+              <div class="empty-icon">⊘</div>
+              <div class="empty-text">Result appears after processing</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- OUTPUT FT -->
+        <div class="viewport-card output-card">
+          <div class="viewport-header">
+            <span class="vp-dot dot-purple"></span>
+            <span class="vp-label">Output FT</span>
+            <select *ngIf="hasOutputImage && !multiFtResultIsSpatial" [(ngModel)]="outputFtComponent"
+              (ngModelChange)="onOutputFtComponentChange()" class="ft-selector">
+              <option *ngFor="let opt of ftComponentOptions" [value]="opt.value">{{ opt.label }}</option>
+            </select>
+          </div>
+          <div class="canvas-area vp-dashed-zone vp-dashed-purple" [class.vp-zone-loaded]="hasOutputImage"
+            (click)="hasOutputImage && openEmpPreview('output-ft', $event)">
+            <canvas #outputFtCanvas class="vp-canvas" [class.vp-img-frame]="hasOutputImage"
+              [class.vp-img-frame-purple]="hasOutputImage"></canvas>
+            <div class="vp-hover-hint" *ngIf="hasOutputImage"><span>🔍 Click to preview</span></div>
+            <div class="empty-state output-empty" *ngIf="!hasOutputImage">
+              <div class="empty-icon">〜</div>
+              <div class="empty-text">Result appears after processing</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div><!-- /viewport-area -->
+
+  </div><!-- /main-layout -->
+
+</div>
+
+<!-- ── Emphasizer Preview Modal ───────────────────────────────────────────── -->
+<div class="emp-preview-backdrop" *ngIf="empPreviewOpen" (click)="closeEmpPreview()">
+  <div class="emp-preview-modal" (click)="$event.stopPropagation()">
+    <div class="emp-preview-toolbar">
+      <span class="emp-preview-title">{{ empPreviewTitle }}</span>
+      <div class="emp-preview-actions">
+        <button class="emp-preview-dl" (click)="downloadEmpPreview()">⬇ Download</button>
+        <button class="emp-preview-close" (click)="closeEmpPreview()">✕</button>
+      </div>
+    </div>
+    <div class="emp-preview-body">
+      <img [src]="empPreviewSrc" class="emp-preview-img" [class]="empPreviewColorClass" />
+    </div>
+  </div>
+</div>
